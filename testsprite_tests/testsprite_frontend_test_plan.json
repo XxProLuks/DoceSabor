@@ -1,0 +1,540 @@
+[
+  {
+    "id": "TC001",
+    "title": "Dashboard KPIs Load Correctly",
+    "description": "Verify that the Dashboard loads and displays all KPIs, sales trends, and profit margin charts correctly upon app launch.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Login to the Doce Sabor App"
+      },
+      {
+        "type": "assertion",
+        "description": "Dashboard page loads successfully"
+      },
+      {
+        "type": "assertion",
+        "description": "All KPIs (total sales, profit margins) are displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Sales trend charts using Chart.js render correctly"
+      },
+      {
+        "type": "assertion",
+        "description": "Data in charts matches expected values from backend/IndexedDB"
+      }
+    ]
+  },
+  {
+    "id": "TC002",
+    "title": "POS Sales Transaction Success Flow",
+    "description": "Validate that a user can search products, add them to the cart, and complete a sales transaction successfully using multiple payment options.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to POS interface"
+      },
+      {
+        "type": "action",
+        "description": "Search for a product by name"
+      },
+      {
+        "type": "assertion",
+        "description": "Search results display matching products"
+      },
+      {
+        "type": "action",
+        "description": "Add selected products to the cart with specified quantities"
+      },
+      {
+        "type": "assertion",
+        "description": "Cart updates with correct items and totals"
+      },
+      {
+        "type": "action",
+        "description": "Select a payment method (e.g. cash, card)"
+      },
+      {
+        "type": "action",
+        "description": "Complete the sale transaction"
+      },
+      {
+        "type": "assertion",
+        "description": "Transaction completes without errors"
+      },
+      {
+        "type": "assertion",
+        "description": "Inventory levels reflect deducted stock"
+      },
+      {
+        "type": "assertion",
+        "description": "Sales history log contains the new transaction"
+      }
+    ]
+  },
+  {
+    "id": "TC003",
+    "title": "POS Sales Transaction with Insufficient Inventory",
+    "description": "Ensure the system blocks sales or warns the user when trying to sell a quantity greater than available stock.",
+    "category": "error handling",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to POS interface"
+      },
+      {
+        "type": "action",
+        "description": "Search and select a product with limited stock (e.g. 5 units)"
+      },
+      {
+        "type": "action",
+        "description": "Attempt to add a quantity exceeding available stock (e.g. 10 units) to cart"
+      },
+      {
+        "type": "assertion",
+        "description": "System displays an error or warning about insufficient inventory"
+      },
+      {
+        "type": "action",
+        "description": "Try to complete the sale with invalid quantity"
+      },
+      {
+        "type": "assertion",
+        "description": "Sales transaction is blocked and not recorded"
+      }
+    ]
+  },
+  {
+    "id": "TC004",
+    "title": "Sales History Export to PDF and Excel",
+    "description": "Verify that sales history records can be exported to PDF and Excel formats accurately without data loss.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to Sales History page"
+      },
+      {
+        "type": "assertion",
+        "description": "List of past sales transactions loads successfully"
+      },
+      {
+        "type": "action",
+        "description": "Trigger export to PDF"
+      },
+      {
+        "type": "assertion",
+        "description": "PDF file downloads and contains correct sales data"
+      },
+      {
+        "type": "action",
+        "description": "Trigger export to Excel"
+      },
+      {
+        "type": "assertion",
+        "description": "Excel file downloads and accurately represents sales data in rows and columns"
+      }
+    ]
+  },
+  {
+    "id": "TC005",
+    "title": "Inventory Management Product CRUD",
+    "description": "Verify that products can be created, read, updated, and deleted correctly in Inventory Management and changes reflect in stock levels.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to Inventory Management section"
+      },
+      {
+        "type": "action",
+        "description": "Create a new product with name, category, price, and stock quantity"
+      },
+      {
+        "type": "assertion",
+        "description": "New product appears in product list with correct details"
+      },
+      {
+        "type": "action",
+        "description": "Edit the product's price and stock quantity"
+      },
+      {
+        "type": "assertion",
+        "description": "Product details update correctly in UI and data store"
+      },
+      {
+        "type": "action",
+        "description": "Delete the created product"
+      },
+      {
+        "type": "assertion",
+        "description": "Product no longer appears in the inventory list"
+      },
+      {
+        "type": "assertion",
+        "description": "Inventory history log reflects all CRUD actions on the product"
+      }
+    ]
+  },
+  {
+    "id": "TC006",
+    "title": "Order Management Pre-Order and Delivery Status Tracking",
+    "description": "Test that orders can be created, pre-orders tracked, and delivery status updated through the Orders Management interface with calendar integration.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to Orders Management section"
+      },
+      {
+        "type": "action",
+        "description": "Create a new pre-order with customer details, products, and delivery date"
+      },
+      {
+        "type": "assertion",
+        "description": "Pre-order appears in the order list with correct details"
+      },
+      {
+        "type": "assertion",
+        "description": "Order delivery date shows on calendar interface"
+      },
+      {
+        "type": "action",
+        "description": "Update order delivery status to dispatched"
+      },
+      {
+        "type": "assertion",
+        "description": "Delivery status updates correctly in UI"
+      },
+      {
+        "type": "action",
+        "description": "Filter orders by status or date"
+      },
+      {
+        "type": "assertion",
+        "description": "Orders list updates to show filtered results"
+      }
+    ]
+  },
+  {
+    "id": "TC007",
+    "title": "Customer Management Loyalty Points Handling",
+    "description": "Verify that customer profiles can be managed and loyalty points assigned, updated, and redeemed correctly.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to Customer Management section"
+      },
+      {
+        "type": "action",
+        "description": "Create a new customer profile with contact and demographic information"
+      },
+      {
+        "type": "assertion",
+        "description": "New profile is listed with accurate data"
+      },
+      {
+        "type": "action",
+        "description": "Assign loyalty points based on purchase history"
+      },
+      {
+        "type": "assertion",
+        "description": "Loyalty points display correctly in customer profile"
+      },
+      {
+        "type": "action",
+        "description": "Redeem loyalty points for a purchase"
+      },
+      {
+        "type": "assertion",
+        "description": "Loyalty points decrease appropriately and transaction records update"
+      },
+      {
+        "type": "action",
+        "description": "Edit customer information and save changes"
+      },
+      {
+        "type": "assertion",
+        "description": "Updated customer details persist"
+      }
+    ]
+  },
+  {
+    "id": "TC008",
+    "title": "Application Settings - Theme Customization and Data Reset",
+    "description": "Test that users can customize the app theme and perform data reset safely from the Settings interface.",
+    "category": "functional",
+    "priority": "Medium",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to Settings section"
+      },
+      {
+        "type": "action",
+        "description": "Change application theme to a different option (e.g. dark mode)"
+      },
+      {
+        "type": "assertion",
+        "description": "App UI updates immediately to new theme"
+      },
+      {
+        "type": "action",
+        "description": "Initiate data reset operation"
+      },
+      {
+        "type": "assertion",
+        "description": "System prompts for confirmation before resetting"
+      },
+      {
+        "type": "action",
+        "description": "Confirm data reset"
+      },
+      {
+        "type": "assertion",
+        "description": "All user data including inventory, sales, customers are cleared"
+      },
+      {
+        "type": "assertion",
+        "description": "App returns to initial state after reset"
+      }
+    ]
+  },
+  {
+    "id": "TC009",
+    "title": "Offline Mode Functionality with IndexedDB",
+    "description": "Validate that the app functions correctly offline using IndexedDB via Dexie.js for sales processing, inventory updates, and customer management, and syncs data correctly when back online.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Disconnect device from internet"
+      },
+      {
+        "type": "action",
+        "description": "Perform sales transaction in POS"
+      },
+      {
+        "type": "assertion",
+        "description": "Sales data saves correctly in IndexedDB"
+      },
+      {
+        "type": "action",
+        "description": "Add new product and update inventory"
+      },
+      {
+        "type": "assertion",
+        "description": "Inventory changes persist in offline mode"
+      },
+      {
+        "type": "action",
+        "description": "Create or update a customer profile"
+      },
+      {
+        "type": "assertion",
+        "description": "Customer data syncs to IndexedDB"
+      },
+      {
+        "type": "action",
+        "description": "Reconnect to internet"
+      },
+      {
+        "type": "assertion",
+        "description": "App syncs local IndexedDB changes with Firebase Firestore without data conflicts"
+      },
+      {
+        "type": "assertion",
+        "description": "No data is lost or overwritten incorrectly during sync"
+      }
+    ]
+  },
+  {
+    "id": "TC010",
+    "title": "Automatic Daily Backup and Manual Data Export",
+    "description": "Ensure that automatic backups run every 24 hours and that manual exports of backup data to JSON and Excel formats are working correctly.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Verify that a backup file is created automatically every 24 hours in IndexedDB"
+      },
+      {
+        "type": "assertion",
+        "description": "Backup file contains all necessary data for restoration"
+      },
+      {
+        "type": "action",
+        "description": "Navigate to backup export options in Settings"
+      },
+      {
+        "type": "action",
+        "description": "Trigger manual export to JSON format"
+      },
+      {
+        "type": "assertion",
+        "description": "Exported JSON file downloads and is valid"
+      },
+      {
+        "type": "action",
+        "description": "Trigger manual export to Excel format"
+      },
+      {
+        "type": "assertion",
+        "description": "Exported Excel file downloads and contains complete data"
+      },
+      {
+        "type": "action",
+        "description": "Restore data from backup"
+      },
+      {
+        "type": "assertion",
+        "description": "All data is restored correctly without loss or corruption"
+      }
+    ]
+  },
+  {
+    "id": "TC011",
+    "title": "Error Monitoring and Log Display",
+    "description": "Verify that system errors are captured in the error log system and displayed properly within the Settings module.",
+    "category": "functional",
+    "priority": "Medium",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Force an error in the application (e.g. invalid data entry or simulated failure)"
+      },
+      {
+        "type": "assertion",
+        "description": "Error is captured by the error logger"
+      },
+      {
+        "type": "action",
+        "description": "Navigate to the Settings > Error Monitoring section"
+      },
+      {
+        "type": "assertion",
+        "description": "The error log lists the captured error with timestamp and details"
+      },
+      {
+        "type": "action",
+        "description": "Clear error logs"
+      },
+      {
+        "type": "assertion",
+        "description": "Error log is emptied successfully"
+      }
+    ]
+  },
+  {
+    "id": "TC012",
+    "title": "Firebase Firestore Synchronization Integrity",
+    "description": "Test that synchronization between IndexedDB and Firebase Firestore works correctly, handling data conflicts and merging changes appropriately.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Perform updates offline to inventory, sales, and customers"
+      },
+      {
+        "type": "action",
+        "description": "Simultaneously modify some records in Firebase Firestore externally"
+      },
+      {
+        "type": "assertion",
+        "description": "Changes in IndexedDB and Firestore are flagged for sync when connection is restored"
+      },
+      {
+        "type": "action",
+        "description": "Reconnect device to internet"
+      },
+      {
+        "type": "assertion",
+        "description": "Data synchronization occurs automatically"
+      },
+      {
+        "type": "assertion",
+        "description": "Detected data conflicts are resolved according to app conflict resolution rules"
+      },
+      {
+        "type": "assertion",
+        "description": "Final data in app and Firebase Firestore is consistent and accurate"
+      }
+    ]
+  },
+  {
+    "id": "TC013",
+    "title": "Digital Product Catalog Public Accessibility and WhatsApp Ordering",
+    "description": "Verify that the Digital Product Catalog is publicly accessible without login and that clients can place orders via WhatsApp correctly through catalog links.",
+    "category": "functional",
+    "priority": "Medium",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Access the Digital Product Catalog URL without authentication"
+      },
+      {
+        "type": "assertion",
+        "description": "Catalog loads correctly displaying products and prices"
+      },
+      {
+        "type": "action",
+        "description": "Select a product and initiate ordering via WhatsApp link"
+      },
+      {
+        "type": "assertion",
+        "description": "WhatsApp opens with pre-filled product order message"
+      },
+      {
+        "type": "action",
+        "description": "Send order message via WhatsApp"
+      },
+      {
+        "type": "assertion",
+        "description": "Order appears in Doce Sabor App Orders Management"
+      },
+      {
+        "type": "assertion",
+        "description": "Order status can be tracked and updated normally"
+      }
+    ]
+  },
+  {
+    "id": "TC014",
+    "title": "Theme Settings Persist Across Sessions",
+    "description": "Check that user-selected theme settings persist across app restarts and sessions.",
+    "category": "functional",
+    "priority": "Medium",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Change app theme to a non-default option"
+      },
+      {
+        "type": "assertion",
+        "description": "Theme changes immediately in the UI"
+      },
+      {
+        "type": "action",
+        "description": "Close and reopen the app"
+      },
+      {
+        "type": "assertion",
+        "description": "Previously selected theme persists and is applied"
+      }
+    ]
+  }
+]

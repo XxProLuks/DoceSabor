@@ -1,0 +1,18 @@
+{
+  "status": "commited",
+  "type": "frontend",
+  "scope": "codebase",
+  "localEndpoint": "http://localhost:3000",
+  "loginUser": "xxproluks@gmail.com",
+  "loginPassword": "Hellen@2508",
+  "executionArgs": {
+    "projectName": "sales-control-app",
+    "projectPath": "c:\\Users\\xxpro\\.gemini\\antigravity\\scratch\\sales-control-app",
+    "testIds": [],
+    "additionalInstruction": "Verify that Chart.js charts render correctly in the Dashboard. Also verify that the Error Monitoring section in Settings is visible and functioning. Confirm all core POS and Inventory flows remain stable.",
+    "envs": {
+      "API_KEY": "sk-user-rGpPGeHzpoQctqpXS8M_DmgXjgcI3rbc2mAVLNtqTwTacr--z0NXWlr3j_ON0uA1hbOdHhBXzR-A3n8Gifrm195_oEW8NAQ32VByhRTWLjIKLr0aH4QyNVQLeyfsr3tWwJ4"
+    }
+  },
+  "proxy": "http://bdfbedc3-07b4-4259-b4ef-8ceead8b35ee:vXeZYFl7DGXiupzjjM4TGEaZy90EDqPv@tun.testsprite.com:8080"
+}

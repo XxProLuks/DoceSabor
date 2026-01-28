@@ -1,0 +1,25 @@
+# Arquivos de backup
+index-original.html
+index.html.backup
+*.backup
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Firebase
+.firebase/
+.firebaserc
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Logs
+*.log

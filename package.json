@@ -1,0 +1,43 @@
+{
+    "name": "docesabor-app",
+    "version": "1.0.0",
+    "description": "Sistema de controle de vendas DoceSabor",
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build",
+        "preview": "vite preview",
+        "server": "node server.js"
+    },
+    "keywords": [
+        "vendas",
+        "controle",
+        "docesabor",
+        "pwa"
+    ],
+    "author": "DoceSabor",
+    "license": "MIT",
+    "dependencies": {
+        "chart.js": "^4.5.1",
+        "dexie": "^3.2.4",
+        "firebase": "^9.23.0",
+        "jspdf": "^4.0.0",
+        "jspdf-autotable": "^5.0.7",
+        "qrcode": "^1.5.4",
+        "react": "^18.2.0",
+        "react-dom": "^18.2.0",
+        "react-hot-toast": "^2.6.0",
+        "tesseract.js": "^7.0.0",
+        "xlsx": "^0.18.5"
+    },
+    "devDependencies": {
+        "@vitejs/plugin-react": "^4.2.1",
+        "eslint": "^8.55.0",
+        "eslint-plugin-react": "^7.33.2",
+        "eslint-plugin-react-hooks": "^4.6.0",
+        "prettier": "^3.1.1",
+        "sharp": "^0.34.5",
+        "vite": "^5.0.0",
+        "vite-plugin-pwa": "^0.17.4"
+    }
+}

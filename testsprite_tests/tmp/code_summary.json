@@ -1,0 +1,82 @@
+{
+    "tech_stack": [
+        "JavaScript",
+        "React",
+        "Vite",
+        "Dexie.js",
+        "Firebase",
+        "CSS"
+    ],
+    "features": [
+        {
+            "name": "Dashboard",
+            "description": "Visual overview of KPIs, sales trends, and profit margins using Chart.js.",
+            "files": [
+                "src/components/Dashboard.jsx"
+            ]
+        },
+        {
+            "name": "POS (Point of Sale)",
+            "description": "Transactional interface for processing sales, searching products, and managing a cart.",
+            "files": [
+                "src/components/sales/POS.jsx"
+            ]
+        },
+        {
+            "name": "Sales History",
+            "description": "Log of past transactions with export capabilities (PDF/Excel).",
+            "files": [
+                "src/components/sales/SalesHistory.jsx"
+            ]
+        },
+        {
+            "name": "Orders Management",
+            "description": "Tracking of pre-orders and delivery statuses.",
+            "files": [
+                "src/components/sales/Orders.jsx"
+            ]
+        },
+        {
+            "name": "Inventory Management",
+            "description": "Tracking of product stock levels and history.",
+            "files": [
+                "src/components/inventory/Inventory.jsx"
+            ]
+        },
+        {
+            "name": "Product Management",
+            "description": "CRUD operations for products, categories, and prices.",
+            "files": [
+                "src/components/inventory/Products.jsx"
+            ]
+        },
+        {
+            "name": "Customer Management",
+            "description": "Database of customers and their purchase history.",
+            "files": [
+                "src/components/customers/Customers.jsx"
+            ]
+        },
+        {
+            "name": "Settings",
+            "description": "Application configurations including theme and data reset.",
+            "files": [
+                "src/components/settings/Settings.jsx"
+            ]
+        },
+        {
+            "name": "Database Layer",
+            "description": "IndexedDB management via Dexie.js.",
+            "files": [
+                "src/lib/db.js"
+            ]
+        },
+        {
+            "name": "Export Utilities",
+            "description": "Logic for generating PDF and Excel reports.",
+            "files": [
+                "src/utils/exports.js"
+            ]
+        }
+    ]
+}

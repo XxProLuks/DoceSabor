@@ -1,0 +1,28 @@
+# Ignorar durante deploy do Firebase Hosting
+
+# Scripts de servidor local (não precisam ir para hosting)
+start.bat
+server.js
+package.json
+package-lock.json
+node_modules/
+
+# Arquivos de desenvolvimento
+.git/
+.gitignore
+.vscode/
+*.log
+*.md
+
+# Arquivos temporários
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
+
+# Backups e arquivos de debug
+_backup_audit_2026/
+src_backup_20251212/
+index-original.html
+index.html.backup
+*.backup
