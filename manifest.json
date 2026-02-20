@@ -64,7 +64,20 @@
             "purpose": "any maskable"
         }
     ],
-    "screenshots": [],
+    "screenshots": [
+        {
+            "src": "screenshot-mobile-1.png",
+            "sizes": "1080x2340",
+            "type": "image/png",
+            "form_factor": "narrow"
+        },
+        {
+            "src": "screenshot-desktop-1.png",
+            "sizes": "1920x1080",
+            "type": "image/png",
+            "form_factor": "wide"
+        }
+    ],
     "shortcuts": [
         {
             "name": "Nova Venda",

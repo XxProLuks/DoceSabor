@@ -6689,6 +6689,796 @@
             { id: 'bebidas', name: '🥤 Bebidas', color: '#06b6d4' },
             { id: 'outros', name: '📦 Outros', color: '#64748b' }
         ];
+        // ============================================
+        // PRODUCTS PAGE - Unified Product Management Dashboard
+        // ============================================
+        function ProductsPage({
+            products, onAddProduct, onUpdateProduct, editingProduct, onCancelEdit, onEditProduct, onDeleteProduct,
+            materials, viewMode, setViewMode, showToast
+        }) {
+            const [showQuickAdd, setShowQuickAdd] = useState(false);
+            const [showRestockModal, setShowRestockModal] = useState(false);
+            const [categoryFilter, setCategoryFilter] = useState('all');
+            const [quickAddData, setQuickAddData] = useState({ name: '', price: '', stock: '', category: 'outros' });
+            const [quickAddErrors, setQuickAddErrors] = useState({});
+            const [showFormModal, setShowFormModal] = useState(false);
+            const [restockAmounts, setRestockAmounts] = useState({});
+            const [restockSearch, setRestockSearch] = useState('');
+            const [restockSaving, setRestockSaving] = useState(false);
+
+            // Stats calculations
+            const totalProducts = products.length;
+            const totalStockValue = products.reduce((sum, p) => sum + (p.price * p.stock), 0);
+            const lowStockCount = products.filter(p => p.stock > 0 && p.stock <= 5).length;
+            const outOfStockCount = products.filter(p => p.stock <= 0).length;
+            const categories = [...new Set(products.map(p => p.category || 'outros'))];
+            const avgPrice = products.length > 0 ? products.reduce((sum, p) => sum + p.price, 0) / products.length : 0;
+            const expiringSoon = products.filter(p => {
+                if (!p.expiryDate) return false;
+                const days = (new Date(p.expiryDate) - new Date()) / (1000 * 60 * 60 * 24);
+                return days >= 0 && days <= 7;
+            }).length;
+
+            // Filter products by category
+            const filteredProducts = categoryFilter === 'all'
+                ? products
+                : products.filter(p => (p.category || 'outros') === categoryFilter);
+
+            // Quick Add handler
+            const handleQuickAdd = () => {
+                const errors = {};
+                if (!quickAddData.name.trim()) errors.name = true;
+                if (!quickAddData.price || parseFloat(quickAddData.price) <= 0) errors.price = true;
+                if (quickAddData.stock === '' || parseInt(quickAddData.stock) < 0) errors.stock = true;
+                setQuickAddErrors(errors);
+                if (Object.keys(errors).length > 0) return;
+
+                const product = {
+                    id: generateId(),
+                    name: quickAddData.name.trim(),
+                    price: parseFloat(quickAddData.price),
+                    streetPrice: parseFloat(quickAddData.price),
+                    stock: parseInt(quickAddData.stock),
+                    cost: null,
+                    category: quickAddData.category,
+                    description: null,
+                    recipe: null,
+                    expiryDate: null,
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString()
+                };
+
+                onAddProduct(product);
+                setQuickAddData({ name: '', price: '', stock: '', category: 'outros' });
+                setQuickAddErrors({});
+                showToast('✅ Produto cadastrado rapidamente!');
+            };
+
+            // Quick Add - Save and Continue
+            const handleQuickAddContinue = () => {
+                handleQuickAdd();
+                // Keep the modal open for next product
+            };
+
+            // Duplicate Product
+            const handleDuplicateProduct = (product) => {
+                const duplicated = {
+                    ...product,
+                    id: generateId(),
+                    name: product.name + ' (cópia)',
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString()
+                };
+                onAddProduct(duplicated);
+                showToast('📋 Produto duplicado com sucesso!');
+            };
+
+            // Stock Replenishment handlers
+            const handleRestockChange = (productId, qty) => {
+                const val = qty === '' ? '' : parseInt(qty);
+                setRestockAmounts(prev => {
+                    const next = { ...prev };
+                    if (val === '' || val === 0) { delete next[productId]; } else { next[productId] = val; }
+                    return next;
+                });
+            };
+
+            const handleRestockIncrement = (productId, delta) => {
+                setRestockAmounts(prev => {
+                    const current = prev[productId] || 0;
+                    const next = Math.max(0, current + delta);
+                    const copy = { ...prev };
+                    if (next === 0) { delete copy[productId]; } else { copy[productId] = next; }
+                    return copy;
+                });
+            };
+
+            const handleSaveRestock = () => {
+                const entries = Object.entries(restockAmounts).filter(([, qty]) => qty > 0);
+                if (entries.length === 0) { showToast('⚠️ Nenhuma quantidade informada', 'warning'); return; }
+
+                setRestockSaving(true);
+                entries.forEach(([productId, addQty]) => {
+                    const product = products.find(p => p.id === productId);
+                    if (!product) return;
+                    const updated = {
+                        ...product,
+                        stock: (product.stock || 0) + addQty,
+                        updatedAt: new Date().toISOString()
+                    };
+                    onUpdateProduct(updated);
+                });
+
+                const totalAdded = entries.reduce((s, [, q]) => s + q, 0);
+                showToast(`✅ Estoque atualizado! ${entries.length} produto(s), +${totalAdded} unidades`);
+                setRestockAmounts({});
+                setRestockSaving(false);
+                setShowRestockModal(false);
+            };
+
+            // Restock modal filtered products
+            const restockProducts = products
+                .filter(p => !restockSearch || p.name.toLowerCase().includes(restockSearch.toLowerCase()))
+                .sort((a, b) => (a.stock || 0) - (b.stock || 0)); // show lowest stock first
+
+            const restockEntryCount = Object.values(restockAmounts).filter(v => v > 0).length;
+            const restockTotalUnits = Object.values(restockAmounts).reduce((s, v) => s + (v > 0 ? v : 0), 0);
+
+            return h('div', { className: 'animate-page-entry', style: { display: 'flex', flexDirection: 'column', gap: '1rem' } },
+
+                // ── Stats Dashboard ──
+                h('div', {
+                    style: {
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+                        gap: '0.75rem',
+                        marginBottom: '0.5rem'
+                    }
+                },
+                    // Total products
+                    h('div', {
+                        style: {
+                            background: 'linear-gradient(135deg, rgba(59,130,246,0.1), rgba(59,130,246,0.05))',
+                            border: '1px solid rgba(59,130,246,0.2)',
+                            borderRadius: '12px',
+                            padding: '1rem',
+                            textAlign: 'center'
+                        }
+                    },
+                        h('div', { style: { fontSize: '1.8rem', fontWeight: '800', color: '#3b82f6' } }, totalProducts),
+                        h('div', { style: { fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '500' } }, '📦 Produtos')
+                    ),
+                    // Total stock value
+                    h('div', {
+                        style: {
+                            background: 'linear-gradient(135deg, rgba(34,197,94,0.1), rgba(34,197,94,0.05))',
+                            border: '1px solid rgba(34,197,94,0.2)',
+                            borderRadius: '12px',
+                            padding: '1rem',
+                            textAlign: 'center'
+                        }
+                    },
+                        h('div', { style: { fontSize: '1.2rem', fontWeight: '800', color: '#22c55e' } }, formatCurrency(totalStockValue)),
+                        h('div', { style: { fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '500' } }, '💰 Valor em Estoque')
+                    ),
+                    // Low stock alert
+                    h('div', {
+                        onClick: () => { /* could filter to low stock */ },
+                        style: {
+                            background: lowStockCount > 0
+                                ? 'linear-gradient(135deg, rgba(251,191,36,0.15), rgba(251,191,36,0.05))'
+                                : 'linear-gradient(135deg, rgba(107,114,128,0.1), rgba(107,114,128,0.05))',
+                            border: lowStockCount > 0 ? '1px solid rgba(251,191,36,0.3)' : '1px solid var(--border-color)',
+                            borderRadius: '12px',
+                            padding: '1rem',
+                            textAlign: 'center',
+                            cursor: 'pointer'
+                        }
+                    },
+                        h('div', { style: { fontSize: '1.8rem', fontWeight: '800', color: lowStockCount > 0 ? '#f59e0b' : 'var(--text-muted)' } }, lowStockCount),
+                        h('div', { style: { fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '500' } }, '⚠️ Estoque Baixo')
+                    ),
+                    // Out of stock
+                    h('div', {
+                        style: {
+                            background: outOfStockCount > 0
+                                ? 'linear-gradient(135deg, rgba(239,68,68,0.15), rgba(239,68,68,0.05))'
+                                : 'linear-gradient(135deg, rgba(107,114,128,0.1), rgba(107,114,128,0.05))',
+                            border: outOfStockCount > 0 ? '1px solid rgba(239,68,68,0.3)' : '1px solid var(--border-color)',
+                            borderRadius: '12px',
+                            padding: '1rem',
+                            textAlign: 'center'
+                        }
+                    },
+                        h('div', { style: { fontSize: '1.8rem', fontWeight: '800', color: outOfStockCount > 0 ? '#ef4444' : 'var(--text-muted)' } }, outOfStockCount),
+                        h('div', { style: { fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '500' } }, '❌ Sem Estoque')
+                    )
+                ),
+
+                // ── Expiring Soon Alert ──
+                expiringSoon > 0 && h('div', {
+                    style: {
+                        padding: '0.75rem 1rem',
+                        background: 'linear-gradient(135deg, rgba(251,146,60,0.15), rgba(251,146,60,0.05))',
+                        border: '1px solid rgba(251,146,60,0.3)',
+                        borderRadius: '10px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        fontSize: '0.85rem'
+                    }
+                },
+                    h('span', { style: { fontSize: '1.2rem' } }, '⏰'),
+                    h('span', { style: { fontWeight: '600' } }, expiringSoon + ' produto(s) com validade próxima (7 dias)')
+                ),
+
+                // ── Action Bar ──
+                h('div', {
+                    style: {
+                        display: 'flex',
+                        gap: '0.5rem',
+                        flexWrap: 'wrap',
+                        alignItems: 'center'
+                    }
+                },
+                    // Full form button
+                    h('button', {
+                        className: 'btn btn-primary',
+                        onClick: () => setShowFormModal(true),
+                        style: {
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            fontWeight: '600',
+                            borderRadius: '10px',
+                            padding: '0.6rem 1rem'
+                        }
+                    }, '➕ Novo Produto'),
+
+                    // Quick Add button
+                    h('button', {
+                        className: 'btn btn-secondary',
+                        onClick: () => setShowQuickAdd(true),
+                        style: {
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            borderRadius: '10px',
+                            padding: '0.6rem 1rem'
+                        }
+                    }, '⚡ Rápido'),
+
+                    // Stock Replenishment button
+                    h('button', {
+                        className: 'btn btn-secondary',
+                        onClick: () => setShowRestockModal(true),
+                        style: {
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            borderRadius: '10px',
+                            padding: '0.6rem 1rem',
+                            background: 'linear-gradient(135deg, rgba(34,197,94,0.15), rgba(34,197,94,0.05))',
+                            border: '1px solid rgba(34,197,94,0.3)',
+                            color: '#16a34a',
+                            fontWeight: '600'
+                        }
+                    }, '📦 Repor Estoque'),
+
+                    // Product count
+                    h('span', {
+                        style: {
+                            marginLeft: 'auto',
+                            fontSize: '0.85rem',
+                            color: 'var(--text-muted)',
+                            fontWeight: '500'
+                        }
+                    }, filteredProducts.length + ' produto(s)')
+                ),
+
+                // ── Category Filter Tabs ──
+                categories.length > 1 && h('div', {
+                    style: {
+                        display: 'flex',
+                        gap: '0.5rem',
+                        overflowX: 'auto',
+                        paddingBottom: '0.25rem',
+                        WebkitOverflowScrolling: 'touch'
+                    }
+                },
+                    h('button', {
+                        onClick: () => setCategoryFilter('all'),
+                        style: {
+                            padding: '6px 14px',
+                            borderRadius: '20px',
+                            border: categoryFilter === 'all' ? '2px solid var(--color-primary)' : '1px solid var(--border-color)',
+                            background: categoryFilter === 'all' ? 'var(--color-primary)' : 'var(--bg-tertiary)',
+                            color: categoryFilter === 'all' ? 'white' : 'var(--text-secondary)',
+                            cursor: 'pointer',
+                            fontSize: '0.8rem',
+                            fontWeight: '600',
+                            whiteSpace: 'nowrap',
+                            transition: 'all 0.2s ease'
+                        }
+                    }, '🏷️ Todos (' + products.length + ')'),
+                    PRODUCT_CATEGORIES.map(cat => {
+                        const count = products.filter(p => (p.category || 'outros') === cat.id).length;
+                        if (count === 0) return null;
+                        return h('button', {
+                            key: cat.id,
+                            onClick: () => setCategoryFilter(cat.id),
+                            style: {
+                                padding: '6px 14px',
+                                borderRadius: '20px',
+                                border: categoryFilter === cat.id ? '2px solid ' + cat.color : '1px solid var(--border-color)',
+                                background: categoryFilter === cat.id ? cat.color + '20' : 'var(--bg-tertiary)',
+                                color: categoryFilter === cat.id ? cat.color : 'var(--text-secondary)',
+                                cursor: 'pointer',
+                                fontSize: '0.8rem',
+                                fontWeight: categoryFilter === cat.id ? '600' : '400',
+                                whiteSpace: 'nowrap',
+                                transition: 'all 0.2s ease'
+                            }
+                        }, cat.name + ' (' + count + ')');
+                    })
+                ),
+
+                // ── Product List (existing component, but now with filtered products + duplicate) ──
+                h(ProductList, {
+                    products: filteredProducts,
+                    onEditProduct: onEditProduct,
+                    onDeleteProduct: onDeleteProduct,
+                    onDuplicateProduct: handleDuplicateProduct,
+                    viewMode: viewMode,
+                    setViewMode: setViewMode
+                }),
+
+                // ── Edit Product (existing ProductForm as modal - triggered by editingProduct state) ──
+                editingProduct && h(ProductForm, {
+                    onAddProduct: onAddProduct,
+                    editingProduct: editingProduct,
+                    onCancelEdit: onCancelEdit,
+                    materials: materials,
+                    showToast: showToast
+                }),
+
+                // ── Full Product Form Modal ──
+                showFormModal && h('div', {
+                    className: 'modal-overlay',
+                    onClick: (e) => { if (e.target.className === 'modal-overlay') setShowFormModal(false); },
+                    style: {
+                        position: 'fixed',
+                        inset: 0,
+                        background: 'rgba(0, 0, 0, 0.6)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        zIndex: 2000,
+                        padding: '1rem',
+                        animation: 'fadeIn 0.2s ease-out'
+                    }
+                },
+                    h('div', {
+                        onClick: e => e.stopPropagation(),
+                        style: {
+                            background: 'var(--bg-card)',
+                            borderRadius: 'var(--radius-xl)',
+                            maxWidth: '550px',
+                            width: '100%',
+                            maxHeight: '90vh',
+                            overflowY: 'auto',
+                            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+                            animation: 'slideUp 0.3s ease-out'
+                        }
+                    },
+                        h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem 1.25rem', borderBottom: '1px solid var(--border-color)' } },
+                            h('h3', { style: { margin: 0, fontSize: '1.1rem', fontWeight: '700' } }, '➕ Cadastrar Produto'),
+                            h('button', {
+                                onClick: () => setShowFormModal(false),
+                                style: { border: 'none', background: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--text-muted)', padding: '0.25rem' }
+                            }, '✕')
+                        ),
+                        h(ProductForm, {
+                            onAddProduct: (product) => {
+                                onAddProduct(product);
+                                setShowFormModal(false);
+                            },
+                            editingProduct: null,
+                            onCancelEdit: () => setShowFormModal(false),
+                            materials: materials,
+                            showToast: showToast
+                        })
+                    )
+                ),
+
+                // ── Quick Add Modal ──
+                showQuickAdd && h('div', {
+                    className: 'modal-overlay',
+                    onClick: (e) => { if (e.target.className === 'modal-overlay') setShowQuickAdd(false); },
+                    style: {
+                        position: 'fixed',
+                        inset: 0,
+                        background: 'rgba(0, 0, 0, 0.6)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        zIndex: 2000,
+                        padding: '1rem',
+                        animation: 'fadeIn 0.2s ease-out'
+                    }
+                },
+                    h('div', {
+                        onClick: e => e.stopPropagation(),
+                        style: {
+                            background: 'var(--bg-card)',
+                            borderRadius: 'var(--radius-xl)',
+                            maxWidth: '420px',
+                            width: '100%',
+                            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+                            animation: 'slideUp 0.3s ease-out',
+                            overflow: 'hidden'
+                        }
+                    },
+                        // Header
+                        h('div', {
+                            style: {
+                                background: 'linear-gradient(135deg, var(--color-primary), var(--color-primary-dark, #3730a3))',
+                                padding: '1.25rem',
+                                color: 'white'
+                            }
+                        },
+                            h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+                                h('h3', { style: { margin: 0, fontSize: '1.1rem', fontWeight: '700' } }, '⚡ Cadastro Rápido'),
+                                h('button', {
+                                    onClick: () => setShowQuickAdd(false),
+                                    style: { border: 'none', background: 'rgba(255,255,255,0.2)', borderRadius: '50%', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'white', fontSize: '1rem' }
+                                }, '✕')
+                            ),
+                            h('p', { style: { margin: '0.5rem 0 0', fontSize: '0.8rem', opacity: 0.9 } }, 'Preencha apenas o essencial')
+                        ),
+                        // Body
+                        h('div', { style: { padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' } },
+                            h('div', null,
+                                h('label', { style: { fontSize: '0.8rem', fontWeight: '600', color: 'var(--text-secondary)', marginBottom: '4px', display: 'block' } }, 'Nome do Produto *'),
+                                h('input', {
+                                    ref: (el) => el && !quickAddData.name && el.focus(),
+                                    type: 'text',
+                                    value: quickAddData.name,
+                                    onChange: e => { setQuickAddData(prev => ({ ...prev, name: e.target.value })); setQuickAddErrors(prev => ({ ...prev, name: false })); },
+                                    onKeyDown: e => { if (e.key === 'Enter') handleQuickAdd(); },
+                                    placeholder: 'Ex: Brigadeiro Gourmet',
+                                    className: 'form-input',
+                                    style: { border: quickAddErrors.name ? '2px solid var(--color-danger)' : undefined }
+                                })
+                            ),
+                            h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' } },
+                                h('div', null,
+                                    h('label', { style: { fontSize: '0.8rem', fontWeight: '600', color: 'var(--text-secondary)', marginBottom: '4px', display: 'block' } }, 'Preço (R$) *'),
+                                    h('input', {
+                                        type: 'number',
+                                        value: quickAddData.price,
+                                        onChange: e => { setQuickAddData(prev => ({ ...prev, price: e.target.value })); setQuickAddErrors(prev => ({ ...prev, price: false })); },
+                                        onKeyDown: e => { if (e.key === 'Enter') handleQuickAdd(); },
+                                        placeholder: '0,00',
+                                        step: '0.01',
+                                        min: '0',
+                                        className: 'form-input',
+                                        style: { border: quickAddErrors.price ? '2px solid var(--color-danger)' : undefined }
+                                    })
+                                ),
+                                h('div', null,
+                                    h('label', { style: { fontSize: '0.8rem', fontWeight: '600', color: 'var(--text-secondary)', marginBottom: '4px', display: 'block' } }, 'Estoque *'),
+                                    h('input', {
+                                        type: 'number',
+                                        value: quickAddData.stock,
+                                        onChange: e => { setQuickAddData(prev => ({ ...prev, stock: e.target.value })); setQuickAddErrors(prev => ({ ...prev, stock: false })); },
+                                        onKeyDown: e => { if (e.key === 'Enter') handleQuickAdd(); },
+                                        placeholder: '0',
+                                        min: '0',
+                                        className: 'form-input',
+                                        style: { border: quickAddErrors.stock ? '2px solid var(--color-danger)' : undefined }
+                                    })
+                                )
+                            ),
+                            h('div', null,
+                                h('label', { style: { fontSize: '0.8rem', fontWeight: '600', color: 'var(--text-secondary)', marginBottom: '4px', display: 'block' } }, 'Categoria'),
+                                h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
+                                    PRODUCT_CATEGORIES.map(cat =>
+                                        h('button', {
+                                            key: cat.id,
+                                            type: 'button',
+                                            onClick: () => setQuickAddData(prev => ({ ...prev, category: cat.id })),
+                                            style: {
+                                                padding: '6px 12px',
+                                                borderRadius: '16px',
+                                                border: quickAddData.category === cat.id ? '2px solid ' + cat.color : '1px solid var(--border-color)',
+                                                background: quickAddData.category === cat.id ? cat.color + '20' : 'transparent',
+                                                color: quickAddData.category === cat.id ? cat.color : 'var(--text-muted)',
+                                                cursor: 'pointer',
+                                                fontSize: '0.8rem',
+                                                fontWeight: quickAddData.category === cat.id ? '600' : '400',
+                                                transition: 'all 0.15s ease'
+                                            }
+                                        }, cat.name)
+                                    )
+                                )
+                            )
+                        ),
+                        // Footer
+                        h('div', { style: { padding: '0.75rem 1.25rem 1.25rem', display: 'flex', gap: '0.5rem' } },
+                            h('button', {
+                                onClick: handleQuickAdd,
+                                className: 'btn btn-primary',
+                                style: { flex: 1, fontWeight: '600' }
+                            }, '✅ Salvar e Fechar'),
+                            h('button', {
+                                onClick: () => {
+                                    const errors = {};
+                                    if (!quickAddData.name.trim()) errors.name = true;
+                                    if (!quickAddData.price || parseFloat(quickAddData.price) <= 0) errors.price = true;
+                                    if (quickAddData.stock === '' || parseInt(quickAddData.stock) < 0) errors.stock = true;
+                                    setQuickAddErrors(errors);
+                                    if (Object.keys(errors).length > 0) return;
+
+                                    const product = {
+                                        id: generateId(),
+                                        name: quickAddData.name.trim(),
+                                        price: parseFloat(quickAddData.price),
+                                        streetPrice: parseFloat(quickAddData.price),
+                                        stock: parseInt(quickAddData.stock),
+                                        cost: null, category: quickAddData.category,
+                                        description: null, recipe: null, expiryDate: null,
+                                        createdAt: new Date().toISOString(),
+                                        updatedAt: new Date().toISOString()
+                                    };
+                                    onAddProduct(product);
+                                    setQuickAddData({ name: '', price: '', stock: '', category: quickAddData.category });
+                                    setQuickAddErrors({});
+                                    showToast('✅ Salvo! Continue cadastrando...');
+                                },
+                                className: 'btn btn-secondary',
+                                style: { flex: 1, fontWeight: '600' }
+                            }, '🔄 Salvar e Próximo')
+                        )
+                    )
+                ),
+
+                // ── Stock Replenishment Modal ──
+                showRestockModal && h('div', {
+                    className: 'modal-overlay',
+                    onClick: (e) => { if (e.target.className === 'modal-overlay') { setShowRestockModal(false); setRestockAmounts({}); setRestockSearch(''); } },
+                    style: {
+                        position: 'fixed',
+                        inset: 0,
+                        background: 'rgba(0, 0, 0, 0.6)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        zIndex: 2000,
+                        padding: '1rem',
+                        animation: 'fadeIn 0.2s ease-out'
+                    }
+                },
+                    h('div', {
+                        onClick: e => e.stopPropagation(),
+                        style: {
+                            background: 'var(--bg-card)',
+                            borderRadius: 'var(--radius-xl)',
+                            maxWidth: '550px',
+                            width: '100%',
+                            maxHeight: '90vh',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+                            animation: 'slideUp 0.3s ease-out',
+                            overflow: 'hidden'
+                        }
+                    },
+                        // Header
+                        h('div', {
+                            style: {
+                                background: 'linear-gradient(135deg, #16a34a, #15803d)',
+                                padding: '1.25rem',
+                                color: 'white',
+                                flexShrink: 0
+                            }
+                        },
+                            h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+                                h('h3', { style: { margin: 0, fontSize: '1.1rem', fontWeight: '700' } }, '📦 Repor Estoque'),
+                                h('button', {
+                                    onClick: () => { setShowRestockModal(false); setRestockAmounts({}); setRestockSearch(''); },
+                                    style: { border: 'none', background: 'rgba(255,255,255,0.2)', borderRadius: '50%', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'white', fontSize: '1rem' }
+                                }, '✕')
+                            ),
+                            h('p', { style: { margin: '0.5rem 0 0', fontSize: '0.8rem', opacity: 0.9 } },
+                                'Informe a quantidade a ADICIONAR ao estoque atual'
+                            ),
+                            restockEntryCount > 0 && h('div', {
+                                style: { marginTop: '0.5rem', padding: '6px 12px', background: 'rgba(255,255,255,0.15)', borderRadius: '8px', fontSize: '0.8rem', fontWeight: '600' }
+                            }, `${restockEntryCount} produto(s) • +${restockTotalUnits} unidades`)
+                        ),
+                        // Search
+                        h('div', { style: { padding: '0.75rem 1.25rem', borderBottom: '1px solid var(--border-color)', flexShrink: 0 } },
+                            h('input', {
+                                type: 'text',
+                                value: restockSearch,
+                                onChange: e => setRestockSearch(e.target.value),
+                                placeholder: '🔍 Buscar produto...',
+                                className: 'form-input',
+                                style: { width: '100%' }
+                            })
+                        ),
+                        // Product list
+                        h('div', {
+                            style: {
+                                flex: 1,
+                                overflowY: 'auto',
+                                padding: '0.5rem 0'
+                            }
+                        },
+                            restockProducts.length === 0
+                                ? h('p', { style: { textAlign: 'center', color: 'var(--text-muted)', padding: '2rem' } }, 'Nenhum produto encontrado')
+                                : restockProducts.map(product => {
+                                    const addQty = restockAmounts[product.id] || 0;
+                                    const isLowStock = product.stock > 0 && product.stock <= 5;
+                                    const isOutOfStock = product.stock <= 0;
+                                    return h('div', {
+                                        key: product.id,
+                                        style: {
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '0.75rem',
+                                            padding: '0.6rem 1.25rem',
+                                            borderBottom: '1px solid var(--border-light, rgba(0,0,0,0.05))',
+                                            background: addQty > 0 ? 'rgba(34,197,94,0.06)' : 'transparent',
+                                            transition: 'background 0.15s ease'
+                                        }
+                                    },
+                                        // Product info
+                                        h('div', { style: { flex: 1, minWidth: 0 } },
+                                            h('div', { style: { fontWeight: '600', fontSize: '0.9rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, product.name),
+                                            h('div', { style: { display: 'flex', gap: '0.5rem', alignItems: 'center', marginTop: '2px' } },
+                                                h('span', {
+                                                    style: {
+                                                        fontSize: '0.75rem',
+                                                        fontWeight: '600',
+                                                        color: isOutOfStock ? '#ef4444' : isLowStock ? '#f59e0b' : '#22c55e',
+                                                        padding: '1px 6px',
+                                                        borderRadius: '4px',
+                                                        background: isOutOfStock ? 'rgba(239,68,68,0.1)' : isLowStock ? 'rgba(245,158,11,0.1)' : 'rgba(34,197,94,0.1)'
+                                                    }
+                                                }, 'Atual: ' + (product.stock || 0)),
+                                                addQty > 0 && h('span', {
+                                                    style: { fontSize: '0.75rem', fontWeight: '700', color: '#16a34a' }
+                                                }, '→ ' + ((product.stock || 0) + addQty)),
+                                                h('span', { style: { fontSize: '0.7rem', color: 'var(--text-muted)' } }, formatCurrency(product.price))
+                                            )
+                                        ),
+                                        // Quantity controls
+                                        h('div', { style: { display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 } },
+                                            h('button', {
+                                                onClick: () => handleRestockIncrement(product.id, -1),
+                                                disabled: !addQty,
+                                                style: {
+                                                    width: '40px', height: '40px',
+                                                    borderRadius: '10px',
+                                                    border: '1px solid var(--border-color)',
+                                                    background: 'var(--bg-tertiary)',
+                                                    cursor: addQty ? 'pointer' : 'default',
+                                                    opacity: addQty ? 1 : 0.3,
+                                                    fontSize: '1rem',
+                                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                    color: 'var(--text-primary)'
+                                                }
+                                            }, '−'),
+                                            h('input', {
+                                                type: 'number',
+                                                value: addQty || '',
+                                                onChange: e => handleRestockChange(product.id, e.target.value),
+                                                placeholder: '0',
+                                                min: '0',
+                                                style: {
+                                                    width: '64px', height: '40px',
+                                                    textAlign: 'center',
+                                                    border: addQty > 0 ? '2px solid #22c55e' : '1px solid var(--border-color)',
+                                                    borderRadius: '8px',
+                                                    background: addQty > 0 ? 'rgba(34,197,94,0.08)' : 'var(--bg-secondary)',
+                                                    fontSize: '1rem',
+                                                    fontWeight: addQty > 0 ? '700' : '400',
+                                                    color: addQty > 0 ? '#16a34a' : 'var(--text-primary)',
+                                                    outline: 'none'
+                                                }
+                                            }),
+                                            h('button', {
+                                                onClick: () => handleRestockIncrement(product.id, 1),
+                                                style: {
+                                                    width: '40px', height: '40px',
+                                                    borderRadius: '10px',
+                                                    border: '1px solid rgba(34,197,94,0.3)',
+                                                    background: 'rgba(34,197,94,0.1)',
+                                                    cursor: 'pointer',
+                                                    fontSize: '1rem',
+                                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                    color: '#16a34a',
+                                                    fontWeight: '700'
+                                                }
+                                            }, '+'),
+                                            h('button', {
+                                                onClick: () => handleRestockIncrement(product.id, 10),
+                                                title: '+10',
+                                                style: {
+                                                    width: '48px', height: '40px',
+                                                    borderRadius: '10px',
+                                                    border: '1px solid rgba(34,197,94,0.3)',
+                                                    background: 'rgba(34,197,94,0.15)',
+                                                    cursor: 'pointer',
+                                                    fontSize: '0.7rem',
+                                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                    color: '#16a34a',
+                                                    fontWeight: '700'
+                                                }
+                                            }, '+10')
+                                        )
+                                    );
+                                })
+                        ),
+                        // Footer
+                        h('div', {
+                            style: {
+                                padding: '0.75rem 1.25rem',
+                                borderTop: '1px solid var(--border-color)',
+                                display: 'flex',
+                                gap: '0.5rem',
+                                flexShrink: 0,
+                                background: 'var(--bg-secondary)'
+                            }
+                        },
+                            h('button', {
+                                onClick: () => { setRestockAmounts({}); },
+                                className: 'btn btn-secondary',
+                                disabled: restockEntryCount === 0
+                            }, '🗑️ Limpar'),
+                            h('button', {
+                                onClick: handleSaveRestock,
+                                className: 'btn btn-primary',
+                                disabled: restockEntryCount === 0 || restockSaving,
+                                style: {
+                                    flex: 1,
+                                    fontWeight: '700',
+                                    background: restockEntryCount > 0 ? 'linear-gradient(135deg, #16a34a, #15803d)' : undefined
+                                }
+                            }, restockSaving ? '⏳ Salvando...' : restockEntryCount > 0 ? `✅ Salvar (+${restockTotalUnits} un.)` : '✅ Salvar Reposição')
+                        )
+                    )
+                ),
+
+                // ── FAB (Floating Action Button) for mobile - opens stock replenishment ──
+                h('div', {
+                    onClick: () => setShowRestockModal(true),
+                    style: {
+                        position: 'fixed',
+                        bottom: window.innerWidth <= 768 ? '80px' : '24px',
+                        right: '24px',
+                        width: '56px',
+                        height: '56px',
+                        borderRadius: '50%',
+                        background: 'linear-gradient(135deg, #16a34a, #15803d)',
+                        color: 'white',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '1.5rem',
+                        cursor: 'pointer',
+                        boxShadow: '0 6px 20px -4px rgba(22,163,74,0.5)',
+                        zIndex: 900,
+                        transition: 'transform 0.2s ease, box-shadow 0.2s ease'
+                    },
+                    onMouseEnter: (e) => { e.currentTarget.style.transform = 'scale(1.1)'; e.currentTarget.style.boxShadow = '0 8px 28px -4px rgba(22,163,74,0.6)'; },
+                    onMouseLeave: (e) => { e.currentTarget.style.transform = 'scale(1)'; e.currentTarget.style.boxShadow = '0 6px 20px -4px rgba(22,163,74,0.5)'; },
+                    title: 'Repor Estoque'
+                }, '📦')
+            );
+        }
 
         function ProductForm({ onAddProduct, editingProduct, onCancelEdit, materials = [], showToast }) {
             const [formData, setFormData] = useState({ name: '', description: '', price: '', streetPrice: '', stock: '', cost: '', category: 'outros' });
@@ -7886,7 +8676,7 @@
                                     h('td', null,
                                         h('div', { style: { display: 'flex', alignItems: 'center', gap: '0.75rem' } },
                                             h('img', {
-                                                src: product.image || 'https://via.placeholder.com/40?text=🧁',
+                                                src: product.image || `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><rect fill='%23f3f4f6' width='40' height='40' rx='4'/><text x='50%25' y='55%25' font-size='20' text-anchor='middle' dominant-baseline='middle'>🧁</text></svg>`,
                                                 style: { width: '32px', height: '32px', borderRadius: '4px', objectFit: 'cover' }
                                             }),
                                             h('span', { className: 'product-name', style: { fontWeight: '500' } }, product.name)
@@ -7910,7 +8700,7 @@
                     : h('div', { className: 'product-grid' },
                         filteredProducts.map(product => h('div', { key: product.id, className: 'product-card animate-fadeIn hover-float' },
                             h('div', { className: 'product-card-image' },
-                                h('img', { src: product.image || 'https://via.placeholder.com/150?text=🧁', alt: product.name }),
+                                h('img', { src: product.image || `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='150' height='150'><rect fill='%23f3f4f6' width='150' height='150' rx='8'/><text x='50%25' y='55%25' font-size='60' text-anchor='middle' dominant-baseline='middle'>🧁</text></svg>`, alt: product.name }),
                                 h('span', { className: 'product-card-badge badge-' + getStockStatus(product.stock) }, getStockStatusText(product.stock))
                             ),
                             h('div', { className: 'product-card-content' },
@@ -18846,12 +19636,41 @@
             const [salesLocations, setSalesLocations] = useState([]);
             const [editingProduct, setEditingProduct] = useState(null);
             const [editingMaterial, setEditingMaterial] = useState(null);
-            const [activeTab, setActiveTab] = useState('home');
+
+            // Allow PWA shortcut routing via query params
+            const [activeTab, setActiveTab] = useState(() => {
+                const params = new URLSearchParams(window.location.search);
+                const action = params.get('action');
+                if (action === 'new-sale') return 'sales';
+                if (window.location.pathname.includes('catalogo')) return 'home'; // Let catalogo handle itself
+                return 'home';
+            });
             const [toast, setToast] = useState(null);
             const [currentReceipt, setCurrentReceipt] = useState(null);
 
             const [confirmDialog, setConfirmDialog] = useState(null); // { message, onConfirm, type }
             const [isOnline, setIsOnline] = useState(navigator.onLine);
+
+            // Online/Offline Listeners
+            useEffect(() => {
+                const handleOnline = () => setIsOnline(true);
+                const handleOffline = () => setIsOnline(false);
+                window.addEventListener('online', handleOnline);
+                window.addEventListener('offline', handleOffline);
+                return () => {
+                    window.removeEventListener('online', handleOnline);
+                    window.removeEventListener('offline', handleOffline);
+                };
+            }, []);
+
+            // Haptic Feedback Helper
+            const hapticVibe = (duration = 10) => {
+                if (navigator.vibrate) {
+                    try {
+                        navigator.vibrate(duration);
+                    } catch (e) { /* Ignore */ }
+                }
+            };
 
             // Dark Mode State - DESATIVADO (sempre tema claro)
             const [darkMode, setDarkMode] = useState(false);
@@ -18865,6 +19684,20 @@
             // Toast History for notification center
             const [toastHistory, setToastHistory] = useState([]);
             const [showNotifications, setShowNotifications] = useState(false);
+
+            // Header Clock Component
+            const HeaderClock = () => {
+                const [time, setTime] = useState(new Date());
+                useEffect(() => {
+                    const timer = setInterval(() => setTime(new Date()), 1000);
+                    return () => clearInterval(timer);
+                }, []);
+
+                return h('div', { className: 'header-clock' },
+                    h('span', { className: 'clock-date' }, time.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' }).replace('.', '')),
+                    h('span', { className: 'clock-time' }, time.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))
+                );
+            };
 
             // Global Search
             const [globalSearch, setGlobalSearch] = useState('');
@@ -19116,6 +19949,57 @@
                     document.removeEventListener('touchend', handleTouchEnd);
                 };
             }, [pullRefreshState]);
+
+            // Horizontal Swipe for Tabs (Mobile only)
+            useEffect(() => {
+                let startX = 0;
+                let startY = 0;
+                const tabs = ['home', 'sales', 'customers', 'products', 'history'];
+
+                const handleTouchStart = (e) => {
+                    // Ignore swipe if touching a range input or scrolling an inner div
+                    if (e.target.tagName === 'INPUT' && e.target.type === 'range') return;
+                    startX = e.touches[0].clientX;
+                    startY = e.touches[0].clientY;
+                };
+
+                const handleTouchEnd = (e) => {
+                    if (startX === 0) return;
+                    const currentX = e.changedTouches[0].clientX;
+                    const currentY = e.changedTouches[0].clientY;
+
+                    const diffX = currentX - startX;
+                    const diffY = currentY - startY;
+
+                    // Detect horizontal swipe (must be mostly horizontal)
+                    if (Math.abs(diffX) > 80 && Math.abs(diffX) > Math.abs(diffY) * 1.5) {
+                        const currentIndex = tabs.indexOf(activeTab);
+                        if (currentIndex === -1) return; // not in main tabs
+
+                        if (diffX > 0 && currentIndex > 0) {
+                            // Swipe Right -> Prev Tab
+                            setActiveTab(tabs[currentIndex - 1]);
+                            hapticVibe(10);
+                        } else if (diffX < 0 && currentIndex < tabs.length - 1) {
+                            // Swipe Left -> Next Tab
+                            setActiveTab(tabs[currentIndex + 1]);
+                            hapticVibe(10);
+                        }
+                    }
+                    startX = 0;
+                    startY = 0;
+                };
+
+                if (window.innerWidth <= 768) {
+                    document.addEventListener('touchstart', handleTouchStart, { passive: true });
+                    document.addEventListener('touchend', handleTouchEnd);
+                }
+
+                return () => {
+                    document.removeEventListener('touchstart', handleTouchStart);
+                    document.removeEventListener('touchend', handleTouchEnd);
+                };
+            }, [activeTab]);
 
             // Auth State
             const [currentUser, setCurrentUser] = useState(null);
@@ -21822,10 +22706,9 @@
                             h(NavItem, { id: 'home', icon: 'home', label: 'Início' }),
                             h(NavItem, { id: 'dashboard', icon: 'barChart', label: 'Dashboard' }),
                             h(NavItem, { id: 'sales', icon: 'shoppingCart', label: 'Nova Venda' }),
-                            h(NavItem, { id: 'orders', icon: 'clipboard', label: 'Encomendas', count: orders.filter(o => o.status !== 'entregue').length }),
-                            h(NavItem, { id: 'entregas', icon: 'truck', label: 'Entregas Catálogo' }),
-                            h(NavItem, { id: 'fornecimento', icon: 'truck', label: 'Fornecimento', count: supplyInvoices.filter(i => i.status !== 'pago').length }),
-                            h(NavItem, { id: 'customer-credit', icon: 'creditCard', label: 'Créditos' })
+                            h(NavItem, { id: 'customers', icon: 'users', label: 'Clientes' }),
+                            h(NavItem, { id: 'products', icon: 'cupcake', label: 'Produtos' }),
+                            h(NavItem, { id: 'history', icon: 'history', label: 'Histórico' })
                         ),
                         h(NavGroup, { label: 'Finanças' },
                             h(NavItem, { id: 'pending', icon: 'alertCircle', label: 'Pendentes', count: pendingCount }),
@@ -21833,16 +22716,17 @@
                             h(NavItem, { id: 'financial', icon: 'barChart', label: 'Financeiro' })
                         ),
                         h(NavGroup, { label: 'Operacional' },
-                            h(NavItem, { id: 'products', icon: 'cupcake', label: 'Produtos' }),
+                            h(NavItem, { id: 'orders', icon: 'clipboard', label: 'Encomendas', count: orders.filter(o => o.status !== 'entregue').length }),
+                            h(NavItem, { id: 'entregas', icon: 'truck', label: 'Entregas Catálogo' }),
+                            h(NavItem, { id: 'fornecimento', icon: 'truck', label: 'Fornecimento', count: supplyInvoices.filter(i => i.status !== 'pago').length }),
+                            h(NavItem, { id: 'customer-credit', icon: 'creditCard', label: 'Créditos' }),
                             h(NavItem, { id: 'combos', icon: 'gift', label: 'Combos & Kits' }),
                             h(NavItem, { id: 'materials', icon: 'package', label: 'Materiais' }),
                             h(NavItem, { id: 'production-schedule', icon: 'calendar', label: 'Produção' }),
                             h(NavItem, { id: 'seller-stock', icon: 'package', label: 'Estoque Vendedores' })
                         ),
                         h(NavGroup, { label: 'Administração' },
-                            h(NavItem, { id: 'customers', icon: 'users', label: 'Clientes' }),
                             h(NavItem, { id: 'sales-locations', icon: 'mapPin', label: 'Locais' }),
-                            h(NavItem, { id: 'history', icon: 'history', label: 'Histórico' }),
                             h(NavItem, { id: 'reports', icon: 'fileText', label: 'Relatórios' }),
                             h(NavItem, { id: 'users', icon: 'users', label: 'Usuários' }),
                             h(NavItem, { id: 'settings', icon: 'settings', label: 'Sistema' })
@@ -21946,11 +22830,14 @@
             const BottomNav = ({ activeTab, setActiveTab, userRole, sales = [], orders = [] }) => {
                 const [showMenu, setShowMenu] = useState(false);
 
-                const NavItem = ({ id, icon, label }) => {
+                const NavItem = ({ id, icon, label, onClick }) => {
                     if (!hasPermission(userRole, id)) return null;
                     return h('button', {
                         className: `bottom-nav-item ${activeTab === id ? 'active' : ''}`,
-                        onClick: () => setActiveTab(id)
+                        onClick: () => {
+                            setActiveTab(id);
+                            if (onClick) onClick();
+                        }
                     },
                         h('span', { className: 'bottom-nav-icon', dangerouslySetInnerHTML: { __html: Icons[icon] || icon } }),
                         h('span', null, label)
@@ -22217,14 +23104,17 @@
                 return h(React.Fragment, null,
                     showMenu && h(MenuOverlay),
                     h('nav', { className: 'bottom-nav' },
-                        h(NavItem, { id: 'home', icon: 'home', label: 'Início' }),
-                        h(NavItem, { id: 'sales', icon: 'shoppingCart', label: 'Venda' }),
-                        h(NavItem, { id: 'history', icon: 'history', label: 'Histórico' }),
-                        h(NavItem, { id: 'orders', icon: 'clipboard', label: 'Pedidos' }),
-                        h(NavItem, { id: 'customer-credit', icon: 'creditCard', label: 'Créditos' }),
+                        h(NavItem, { id: 'home', icon: 'home', label: 'Início', onClick: () => hapticVibe(10) }),
+                        h(NavItem, { id: 'sales', icon: 'shoppingCart', label: 'Venda', onClick: () => hapticVibe(10) }),
+                        h(NavItem, { id: 'customers', icon: 'users', label: 'Clientes', onClick: () => hapticVibe(10) }),
+                        h(NavItem, { id: 'products', icon: 'cupcake', label: 'Produtos', onClick: () => hapticVibe(10) }),
+                        h(NavItem, { id: 'history', icon: 'history', label: 'Histórico', onClick: () => hapticVibe(10) }),
                         h('button', {
                             className: `bottom-nav-item ${showMenu ? 'active' : ''}`,
-                            onClick: () => setShowMenu(true)
+                            onClick: () => {
+                                hapticVibe(10);
+                                setShowMenu(true);
+                            }
                         },
                             h('span', { className: 'bottom-nav-icon', dangerouslySetInnerHTML: { __html: Icons.menu } }),
                             h('span', null, 'Mais')
@@ -22237,7 +23127,7 @@
                 switch (activeTab) {
                     case 'home': return h(HomePage, { setActiveTab, sales, orders, customers, materials, products, pwaInstallPrompt, isStandalone, setShowGlobalSearchModal, showToast });
                     case 'combos': return h('div', { className: 'animate-page-entry' }, h(CombosPage, { combos, setCombos, products }));
-                    case 'products': return h('div', { className: 'animate-page-entry' }, h(ProductForm, { onAddProduct: handleAddProduct, editingProduct, onCancelEdit: handleCancelEdit, materials, showToast }), h(ProductList, { products, onEditProduct: handleEditProduct, onDeleteProduct: handleDeleteProduct, viewMode: productViewMode, setViewMode: setProductViewMode }));
+                    case 'products': return h(ProductsPage, { products, onAddProduct: handleAddProduct, onUpdateProduct: (product) => { setProducts(prev => prev.map(p => p.id === product.id ? product : p)); syncToFirestore(() => window.db.collection('products').doc(product.id).set(product), { action: 'update', collection: 'products', docId: product.id, type: 'set', data: product }, 'Estoque atualizado'); }, editingProduct, onCancelEdit: handleCancelEdit, onEditProduct: handleEditProduct, onDeleteProduct: handleDeleteProduct, materials, viewMode: productViewMode, setViewMode: setProductViewMode, showToast });
                     case 'sales': return h('div', { className: 'animate-page-entry' }, h(SalesForm, { products, customers, combos, onRegisterSale: handleRegisterSale, onUpdateCustomer: handleUpdateCustomer, onAddCreditTransaction: handleAddCreditTransaction, currentUser, userRole, sellerStocks, setSellerStocks, showToast }));
                     case 'history': return h('div', { className: 'animate-page-entry' }, h(SalesHistory, { sales, onMarkAsPaid: handleMarkAsPaid, onDeleteSale: handleDeleteSale, onUpdateSale: handleUpdateSale }));
                     case 'pending': return h('div', { className: 'animate-page-entry' }, h(PendingSales, { sales, customers, onMarkAsPaid: handleMarkAsPaid, onPartialPayment: handlePartialPayment, onMarkMultipleAsPaid: handleMarkMultipleAsPaid, onDeleteSale: handleDeleteSale }));
@@ -22585,6 +23475,11 @@
                 h(Sidebar, { activeTab, setActiveTab, userRole, darkMode, setDarkMode, toastHistory, setShowNotifications, isCollapsed: isSidebarCollapsed, setIsCollapsed: setIsSidebarCollapsed, combos, supplyInvoices, orders }),
 
                 h('div', { className: 'app-main' },
+                    // Pull-to-refresh Indicator
+                    h('div', { className: `pull-to-refresh-indicator ${pullRefreshState !== 'idle' ? pullRefreshState : ''}` },
+                        h('span', { style: { fontSize: '1.2rem', filter: pullRefreshState === 'refreshing' ? 'none' : 'grayscale(1)' } }, '🧁')
+                    ),
+
                     // Offline Banner
                     !isOnline && h('div', { className: 'offline-banner' }, '📡 Você está offline. As alterações serão salvas no seu dispositivo.'),
 
@@ -22595,10 +23490,12 @@
                             className: 'desktop-hide', // Redundant on desktop sidebar
                             style: { width: '32px', height: '32px', borderRadius: '50%', border: '1.5px solid var(--color-secondary)' }
                         }),
-                        h('h2', {
-                            className: 'desktop-hide', // Redundant on desktop sidebar
-                            style: { margin: 0, fontSize: '1.1rem', color: 'var(--color-primary)', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '-0.5px' }
-                        }, 'Doce Sabor'),
+                        h('div', { className: 'desktop-hide', style: { display: 'flex', flexDirection: 'column' } },
+                            h('h2', {
+                                style: { margin: 0, fontSize: '1.1rem', color: 'var(--color-primary)', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '-0.5px', lineHeight: '1.2' }
+                            }, 'Doce Sabor'),
+                            h(HeaderClock)
+                        ),
                         // Global Search Bar
                         h('div', { style: { flex: 1, position: 'relative', maxWidth: '400px' } },
                             h('input', {
